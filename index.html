@@ -169,31 +169,82 @@ tw-story:has(tw-passage[tags~="fin"]) tw-sidebar {
 }
 
 </style><script role="script" id="twine-user-script" type="text/twine-javascript">if (!document.getElementById("lecteur-durotar")) {
-    // 1. Création du conteneur invisible
-    let sonAmbiance = document.createElement("div");
-    sonAmbiance.id = "lecteur-durotar";
-    sonAmbiance.style.display = "none";
-    
-    // 2. Ajout de l'iframe avec un identifiant "sc-widget" pour pouvoir le contrôler
-    sonAmbiance.innerHTML = '<iframe id="sc-widget" width="100%" height="20" scrolling="no" frameborder="no" allow="autoplay" src="https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/user-784671985/durotar-world-of-warcraft-music&auto_play=true&loop=true&hide_related=true&show_comments=false&show_user=false&show_reposts=false&visual=false"></iframe>';
-    document.body.appendChild(sonAmbiance);
+    const scUrl =
+        "https://w.soundcloud.com/player/?url=" +
+        encodeURIComponent("https://soundcloud.com/user-784671985/durotar-world-of-warcraft-music") +
+        "&auto_play=false&loop=true&hide_related=true&show_comments=false&show_user=false&show_reposts=false&visual=false";
 
-    // 3. Chargement du script officiel de SoundCloud pour gérer le son
-    let scriptSC = document.createElement("script");
+    // Conteneur hors-écran (évite certains bugs liés à display:none)
+    const wrap = document.createElement("div");
+    wrap.id = "lecteur-durotar";
+    wrap.style.cssText = "position:fixed;left:-9999px;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;";
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "sc-widget";
+    iframe.width = "100%";
+    iframe.height = "20";
+    iframe.scrolling = "no";
+    iframe.frameBorder = "no";
+    iframe.allow = "autoplay";
+    iframe.src = scUrl;
+    wrap.appendChild(iframe);
+    document.body.appendChild(wrap);
+
+    // Petit bouton discret pour activer/couper le son
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "♪ Son : OFF";
+    btn.style.cssText =
+        "position:fixed;right:16px;bottom:16px;z-index:10000;padding:6px 12px;" +
+        "background:rgba(44,25,17,0.9);color:#f6e7c1;border:1px solid #c69749;border-radius:3px;cursor:pointer;";
+    document.body.appendChild(btn);
+
+    let widget = null;
+    let isReady = false;
+    let isPlaying = false;
+    const targetVolume = 25; // mets 5 si tu préfères ton réglage actuel
+
+    function tryPlay() {
+        if (!widget || !isReady) return;
+        widget.setVolume(targetVolume);
+        widget.play();
+    }
+
+    const scriptSC = document.createElement("script");
     scriptSC.src = "https://w.soundcloud.com/player/api.js";
-    
-    // 4. Une fois le script chargé, on modifie le volume
-    scriptSC.onload = function() {
-        let iframeElement = document.getElementById("sc-widget");
-        let widget = SC.Widget(iframeElement);
-        
-        // On attend que le lecteur soit prêt, puis on met le volume à 25
-        widget.bind(SC.Widget.Events.READY, function() {
-            widget.setVolume(5); 
+    scriptSC.onload = function () {
+        widget = SC.Widget(iframe);
+        widget.bind(SC.Widget.Events.READY, function () {
+            isReady = true;
+            widget.setVolume(targetVolume);
+            // Tentative d'autoplay (souvent refusée sans clic préalable)
+            widget.play();
+        });
+        widget.bind(SC.Widget.Events.PLAY, function () {
+            isPlaying = true;
+            btn.textContent = "♪ Son : ON";
+        });
+        widget.bind(SC.Widget.Events.PAUSE, function () {
+            isPlaying = false;
+            btn.textContent = "♪ Son : OFF";
         });
     };
     document.body.appendChild(scriptSC);
-}</script><tw-tag name="fin" color="purple"></tw-tag><tw-tag name="fini" color="yellow"></tw-tag><tw-tag name="done" color="green"></tw-tag><tw-passagedata pid="1" name="Arrivée sur Azeroth" tags="done" position="800,0" size="100,100">Cette histoire commence en l&#39;an 25 de notre ère, au coeur du royaume d&#39;Azeroth. Nous suivrons la création et l&#39;avènement d&#39;un grand héros mais aussi connues que soient les légendes, elles débutent toutes par un enfant si frêle qu&#39;il pourrait mourir d&#39;une chute.
+
+    // Déblocage au premier geste utilisateur sur la page
+    const unlock = () => {
+        if (!isPlaying) tryPlay();
+    };
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+
+    btn.addEventListener("click", function () {
+        if (!widget || !isReady) return;
+        if (isPlaying) widget.pause();
+        else tryPlay();
+    });
+}
+</script><tw-tag name="fin" color="purple"></tw-tag><tw-tag name="fini" color="yellow"></tw-tag><tw-tag name="done" color="green"></tw-tag><tw-passagedata pid="1" name="Arrivée sur Azeroth" tags="done" position="800,0" size="100,100">Cette histoire commence en l&#39;an 25 de notre ère, au coeur du royaume d&#39;Azeroth. Nous suivrons la création et l&#39;avènement d&#39;un grand héros mais aussi connues que soient les légendes, elles débutent toutes par un enfant si frêle qu&#39;il pourrait mourir d&#39;une chute.
 &lt;/ br&gt;
 Bienvenue à...
 &lt;/ br&gt;
@@ -223,7 +274,7 @@ Intrigués par son autorité et sa capacité d&#39;investissement, plusieurs ave
 Intéressés par la promesse d&#39;un repas gratuit dont ils ne virent jamais la couleur, plusieurs aventuriers se rallièrent à lui et décidèrent de mener l&#39;enquête sur la présence de la Lame Ardente à Orgrimmar.
 &lt;/ br&gt;
 {
-[[Partons pour le Gouffre de Ragefeu]]}</tw-passagedata><tw-passagedata pid="7" name="Occire Sarkoth, roi des scorpions" tags="done" position="700,300" size="100,100">Sarkoth était un tyran redoutable mais Astralis fut simplement meilleur. Du revers de sa petite dague, il transperça sa carapace et la rapportit comme trophée. Ses exploits firent rapidement le tour de la région et traversèrent l&#39;océan jusqu&#39;aux confins de Brill.
+[[Partons pour le Gouffre de Ragefeu]]}</tw-passagedata><tw-passagedata pid="7" name="Occire Sarkoth, roi des scorpions" tags="done" position="700,300" size="100,100">Sarkoth était un tyran redoutable mais Astralis fut simplement meilleur. Du revers de sa petite dague, il transperça sa carapace et la rapporta comme trophée. Ses exploits firent rapidement le tour de la région et traversèrent l&#39;océan jusqu&#39;aux confins de Brill.
 
 Épatés par sa bravoure, plusieurs aventuriers se rallièrent à lui et décidèrent de mener l&#39;enquête sur la présence de la Lame Ardente à Orgrimmar.
 &lt;/ br&gt;
@@ -242,11 +293,11 @@ Astralis était différent. C&#39;était un orc égoïste, parfaitement con et i
 {
 [[Réveiller des péons paresseux]]
 [[Récolter des pommes]]
-[[Occire Sarkoth, roi des scorpions]]}</tw-passagedata><tw-passagedata pid="10" name="Partons pour le Gouffre de Ragefeu" tags="done" position="800,450" size="100,100">Notre groupe d&#39;aventuriers avançait à un rythme effréné, les cadavres des Troggs et Chamans s&#39;empilaient à vue d&#39;oeil. La chaleur de ces lieux était insupportable mais Astralis menait son groupe d&#39;une main de fer. Soudain, il eu une idée :
+[[Occire Sarkoth, roi des scorpions]]}</tw-passagedata><tw-passagedata pid="10" name="Partons pour le Gouffre de Ragefeu" tags="done" position="800,450" size="100,100">Notre groupe d&#39;aventuriers avançait à un rythme effréné, les cadavres des Troggs et Chamans s&#39;empilaient à vue d&#39;oeil. La chaleur de ces lieux était insupportable mais Astralis menait son groupe d&#39;une main de fer. Soudain, il eut une idée :
 &lt;/ br&gt;
 {
 [[« Notre healer n&#39;a plus de mana, faisons une pause. »]]
-[[« MY SOLDIERS RAAAAGE »]]}</tw-passagedata><tw-passagedata pid="11" name="« Notre healer n&#39;a plus de mana, faisons une pause. »" tags="done" position="800,575" size="100,100">Comme tout bon chef, Astralis savait prendre soin des autres. Cette dévotion envers autrui fut récompendée par l&#39;obtention d&#39;une petite lame corrompue maudite. Le reste de son groupe ne fut pas en reste.
+[[« MY SOLDIERS RAAAAGE »]]}</tw-passagedata><tw-passagedata pid="11" name="« Notre healer n&#39;a plus de mana, faisons une pause. »" tags="done" position="800,575" size="100,100">Comme tout bon chef, Astralis savait prendre soin des autres. Cette dévotion envers autrui fut récompensée par l&#39;obtention d&#39;une petite lame corrompue maudite. Le reste de son groupe ne fut pas en reste.
 
 Et c&#39;est ainsi, forts de leurs nouvelles armes et de leur ambition florissante, que nos amis décidèrent de continuer sur leur lancée en allant
 &lt;/ br&gt;
@@ -260,7 +311,7 @@ Et c&#39;est ainsi, sortis grandis et humbles de cette aventure, que nos amis d�
 {
 [[Tuer des raptors aux Tarides]]
 [[Conquérir les ruines de Lordaeron]]
-[[S&#39;aventurer dans les Cavernes des Lamentations]]}</tw-passagedata><tw-passagedata pid="13" name="Tuer des raptors aux Tarides" tags="done" position="800,700" size="100,100">Les cuisiniers de la Croisée aient demandé à Astralis des becs de trotteur et des têtes de raptor mais au bout d&#39;une centaine de lettres de la PETA et trois génocides plus tard, il semblerait que la faune des Tarides ait été génétiquement modifiée pour ne pas en avoir. 
+[[S&#39;aventurer dans les Cavernes des Lamentations]]}</tw-passagedata><tw-passagedata pid="13" name="Tuer des raptors aux Tarides" tags="done" position="800,700" size="100,100">Les cuisiniers de la Croisée avaient demandé à Astralis des becs de trotteur et des têtes de raptor mais au bout d&#39;une centaine de lettres de la PETA et trois génocides plus tard, il semblerait que la faune des Tarides ait été génétiquement modifiée pour ne pas en avoir. 
 
 Peut-être était-il préférable de partir en donjon pour notre petit groupe.
 &lt;/ br&gt;
@@ -330,14 +381,14 @@ Il était à présent temps d&#39;un défi plus grand.
 Il était à présent temps d&#39;un défi plus grand.
 &lt;br /&gt;
 {[[Partir pour Maraudon]]
-[[Partir pour Zul&#39;Farrak]]}</tw-passagedata><tw-passagedata pid="28" name="Partir pour Maraudon" tags="done" position="850,1875" size="100,100">N&#39;étaient-ils pas assez préparés ? Etaient-ils trop présomptueux ? Le labyrinthe de Maraudon eut raison d&#39;eux. Géants, satyres, élémentaires, Astralis ne fut capable de les protéger comme il l&#39;avait promis jadis.
+[[Partir pour Zul&#39;Farrak]]}</tw-passagedata><tw-passagedata pid="28" name="Partir pour Maraudon" tags="done" position="850,1875" size="100,100">N&#39;étaient-ils pas assez préparés ? Étaient-ils trop présomptueux ? Le labyrinthe de Maraudon eut raison d&#39;eux. Géants, satyres, élémentaires, Astralis ne fut capable de les protéger comme il l&#39;avait promis jadis.
 &lt;br /&gt;
 Ce fut la dernière fois qu&#39;ils virent Karstaag Achernar vivant.
 &lt;br /&gt;
 Le deuil fut lourd à porter mais ils avaient une mission à accomplir. S&#39;arrêter voulait dire abandonner tous ceux qui avaient besoin d&#39;eux. Alors nos trois amis continuèrent leur route.
 &lt;br /&gt;
 {[[Infiltrer la prison d&#39;Alcaz]]
-[[Découvrir Grangebois]]}</tw-passagedata><tw-passagedata pid="29" name="Partir pour Zul&#39;Farrak" tags="done" position="975,1875" size="100,100">N&#39;étaient-ils pas assez préparés ? Etaient-ils trop présomptueux ? Le temple de Zul&#39;Farrak eut raison d&#39;eux. Chasseurs, zombies, et une hydre de plus de 30 mètres de haut, Astralis ne fut capable de les protéger comme il l&#39;avait promis jadis.
+[[Découvrir Grangebois]]}</tw-passagedata><tw-passagedata pid="29" name="Partir pour Zul&#39;Farrak" tags="done" position="975,1875" size="100,100">N&#39;étaient-ils pas assez préparés ? Étaient-ils trop présomptueux ? Le temple de Zul&#39;Farrak eut raison d&#39;eux. Chasseurs, zombies, et une hydre de plus de 30 mètres de haut, Astralis ne fut capable de les protéger comme il l&#39;avait promis jadis.
 &lt;br /&gt;
 Ce fut la dernière fois qu&#39;ils virent Karstaag Achernar vivant.
 &lt;br /&gt;
@@ -354,16 +405,16 @@ Mais Hyjal attendrait qu&#39;ils soient prêts. Pour l&#39;heure, il était temp
 &lt;br /&gt;
 Mais elle était là, la torche qui éclairerait leur avenir et leur montrerait la voie à suivre.
 &lt;br /&gt;
-Forts de cette nouvelle acquisition, nos deux amis partir à Strangleronce pour tuer des nains. Admirant la voûte céleste en attendant le zeppelin qui les ramènerait à la civilisation, ils repensaient avec nostalgie au début de leur aventure et à tout ce qu&#39;ils avaient accompli. Et à tout ce qui leur restait à accomplir.
+Forts de cette nouvelle acquisition, nos deux amis partirent à Strangleronce pour tuer des nains. Admirant la voûte céleste en attendant le zeppelin qui les ramènerait à la civilisation, ils repensaient avec nostalgie au début de leur aventure et à tout ce qu&#39;ils avaient accompli. Et à tout ce qui leur restait à accomplir.
 &lt;br /&gt;
-{[[C&#39;est la fin de cette aventure mais le début d&#39;une nouvelle]]}</tw-passagedata><tw-passagedata pid="33" name="C&#39;est la fin de cette aventure mais le début d&#39;une nouvelle" tags="fin" position="925,2275" size="100,100"></tw-passagedata><tw-passagedata pid="34" name="Partir pour Brassenoire" tags="done" position="925,825" size="100,100">Caché sur la côte occidentale de Kalimdor, le donjon d&#39;de Brassenoire était le repère de fanatiques religieux, adorateurs des dieux très anciens. Nos amis n&#39;eurent aucun mal à nettoyer les lieux. Etaient-ils trop forts pour ce monde ?
+{[[C&#39;est la fin de cette aventure mais le début d&#39;une nouvelle]]}</tw-passagedata><tw-passagedata pid="33" name="C&#39;est la fin de cette aventure mais le début d&#39;une nouvelle" tags="fin" position="925,2275" size="100,100"></tw-passagedata><tw-passagedata pid="34" name="Partir pour Brassenoire" tags="done" position="925,825" size="100,100">Caché sur la côte occidentale de Kalimdor, le donjon de Brassenoire était le repère de fanatiques religieux, adorateurs des dieux très anciens. Nos amis n&#39;eurent aucun mal à nettoyer les lieux. Etaient-ils trop forts pour ce monde ?
 L&#39;est appelait maintenant Astralis, loin par-delà la mer.
 &lt;br /&gt;
 {[[S&#39;aventurer dans les Paluns]]}</tw-passagedata><tw-passagedata pid="35" name="« Il me faut une torche. »" tags="done" position="1050,2150" size="100,100">Le périple d&#39;Astralis et Antarès dura 5 jours et 5 nuits. Ils s&#39;infiltrèrent dans les Marches de l&#39;Ouest, débarquèrent sans prévenir aux Mortemines, eurent la peur de leur vie dans le bois de la Pénombre.
 &lt;br /&gt;
 Mais elle était là, la torche qui éclairerait leur avenir et leur montrerait la voie à suivre.
 &lt;br /&gt;
-Forts de cette nouvelle acquisition, nos deux amis partir à Strangleronce pour tuer des nains. Admirant la voûte céleste en attendant le zeppelin qui les ramènerait à la civilisation, ils repensaient avec nostalgie au début de leur aventure et à tout ce qu&#39;ils avaient accompli. Et à tout ce qui leur restait à accomplir.
+Forts de cette nouvelle acquisition, nos deux amis partirent à Strangleronce pour tuer des nains. Admirant la voûte céleste en attendant le zeppelin qui les ramènerait à la civilisation, ils repensaient avec nostalgie au début de leur aventure et à tout ce qu&#39;ils avaient accompli. Et à tout ce qui leur restait à accomplir.
 &lt;br /&gt;
 {[[C&#39;est la fin de cette aventure mais le début d&#39;une nouvelle]]}</tw-passagedata></tw-storydata>
 <script title="Twine engine code" data-main="harlowe">(function(){"use strict";
